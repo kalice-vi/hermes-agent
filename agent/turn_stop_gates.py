@@ -51,15 +51,23 @@ def _verify_on_stop_nudge(agent) -> Optional[str]:
 
 
 def _pre_verify_nudge(agent, final_response, attempt: int) -> Optional[str]:
-    """After code edits a registered ``pre_verify`` hook may keep the agent going one
-    more turn; no default continuation cost."""
+    """A registered ``pre_verify`` hook may keep the agent going one more turn.
+
+    The historical gate consulted hooks only after code edits, because an edit is what a
+    verification loop has to verify. ``agent.pre_verify_requires_edits: false`` lifts that
+    precondition for plugins whose policy is about something other than edits - a guidance
+    walk that must be read before the artifact is written, for instance. Either way the
+    turn cap ``max_verify_nudges`` still applies, and a hook that returns nothing lets the
+    turn finish, so the default costs no continuation.
+    """
     _edited = sorted(getattr(agent, "_turn_file_mutation_paths", set()) or [])
     try:
-        from agent.verify_hooks import max_verify_nudges
+        from agent.verify_hooks import max_verify_nudges, pre_verify_needs_edits
         from hermes_cli.lifecycle import has_hook
         from hermes_cli.plugins import get_pre_verify_continue_message
 
-        if _edited and has_hook("pre_verify") and attempt < max_verify_nudges():
+        eligible = bool(_edited) or not pre_verify_needs_edits()
+        if eligible and has_hook("pre_verify") and attempt < max_verify_nudges():
             # Posture is fixed for the session — resolve once + cache.
             coding = getattr(agent, "_resolved_is_coding", None)
             if coding is None:

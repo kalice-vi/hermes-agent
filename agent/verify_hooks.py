@@ -34,6 +34,20 @@ def max_verify_nudges(config: Optional[dict[str, Any]] = None) -> int:
         return DEFAULT_MAX_VERIFY_NUDGES
 
 
+def pre_verify_needs_edits(config: Optional[dict[str, Any]] = None) -> bool:
+    """Whether a turn must have edited files before ``pre_verify`` may keep it going.
+
+    Default ``True`` is the historical gate: the hook is a verification loop, and a turn
+    that changed nothing has nothing to verify. A plugin whose policy is not about edits -
+    a guidance walk that has to be read before the artifact is written, for instance -
+    can set ``agent.pre_verify_requires_edits: false`` and be consulted on turns too. The
+    setting only widens *eligibility*; each hook still decides, and ``max_verify_nudges``
+    still bounds how many times any hook may spend a turn.
+    """
+    return is_truthy_value(_agent_cfg(config).get("pre_verify_requires_edits", True),
+                           default=True)
+
+
 def coding_verify_guidance(config: Optional[dict[str, Any]] = None) -> Optional[str]:
     """Return the optional guidance appended to verification-stop nudges."""
     if not is_truthy_value(_agent_cfg(config).get("verify_guidance", True), default=True):
@@ -53,4 +67,4 @@ def _agent_cfg(config: Optional[dict[str, Any]]) -> dict[str, Any]:
     return agent_cfg if isinstance(agent_cfg, dict) else {}
 
 
-__all__ = ["CODING_VERIFY_GUIDANCE", "DEFAULT_MAX_VERIFY_NUDGES", "coding_verify_guidance", "max_verify_nudges"]
+__all__ = ["CODING_VERIFY_GUIDANCE", "DEFAULT_MAX_VERIFY_NUDGES", "coding_verify_guidance", "max_verify_nudges", "pre_verify_needs_edits"]
